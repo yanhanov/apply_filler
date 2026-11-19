@@ -10,6 +10,8 @@ import {
   hasAiConfigured,
   profileApiKey,
   providerMeta,
+  resolveDeepSeekModel,
+  resolveOpenAiCompatibleCompletionsUrl,
   resolveOpenRouterModel,
 } from './providers'
 
@@ -101,7 +103,7 @@ async function completeText(params: {
     return text.trim()
   }
 
-  // OpenAI-compatible: OpenAI, Grok, OpenRouter
+  // OpenAI-compatible: OpenAI, DeepSeek, Grok, OpenRouter
   let url = 'https://api.openai.com/v1/chat/completions'
   let model = providerMeta('openai').model
   const headers: Record<string, string> = {
@@ -109,7 +111,10 @@ async function completeText(params: {
     Authorization: `Bearer ${apiKey}`,
   }
 
-  if (provider === 'grok') {
+  if (provider === 'deepseek') {
+    url = resolveOpenAiCompatibleCompletionsUrl(profile?.deepseekBaseUrl ?? '')
+    model = profile ? resolveDeepSeekModel(profile) : providerMeta('deepseek').model
+  } else if (provider === 'grok') {
     url = 'https://api.x.ai/v1/chat/completions'
     model = providerMeta('grok').model
   } else if (provider === 'openrouter') {
@@ -121,17 +126,27 @@ async function completeText(params: {
     model = providerMeta('openai').model
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.4,
-      max_tokens: maxTokens,
-      ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
-    }),
-  })
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.4,
+        max_tokens: maxTokens,
+        ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    })
+  } catch {
+    if (provider === 'deepseek' && !profile?.deepseekBaseUrl?.trim()) {
+      throw new Error(
+        'DeepSeek official API is unreachable. From Belarus, set an OpenAI-compatible gateway URL in Options → AI.',
+      )
+    }
+    throw new Error(`${providerMeta(provider).label} is unreachable. Check the network or API URL.`)
+  }
   const raw = await res.text()
   if (!res.ok) throw new Error(friendlyError(provider, res.status, raw))
   const data = JSON.parse(raw) as {

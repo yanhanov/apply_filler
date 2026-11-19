@@ -19,6 +19,14 @@ export const AI_PROVIDERS: ProviderMeta[] = [
     model: 'gemini-2.5-flash',
   },
   {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    keyLabel: 'DeepSeek API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+    model: 'deepseek-flash',
+  },
+  {
     id: 'openai',
     label: 'ChatGPT (OpenAI)',
     keyLabel: 'OpenAI API key',
@@ -58,6 +66,8 @@ export function providerMeta(id: AiProvider): ProviderMeta {
 
 export function profileApiKey(profile: CandidateProfile, provider = profile.aiProvider): string {
   switch (provider) {
+    case 'deepseek':
+      return (profile.deepseekApiKey ?? '').trim()
     case 'openai':
       return profile.openaiApiKey.trim()
     case 'claude':
@@ -79,4 +89,21 @@ export function resolveOpenRouterModel(profile: CandidateProfile): string {
   const custom = profile.openrouterModel.trim()
   if (custom) return custom
   return providerMeta('openrouter').model
+}
+
+export function resolveDeepSeekModel(profile: CandidateProfile): string {
+  const custom = profile.deepseekModel?.trim()
+  if (custom) return custom
+  return providerMeta('deepseek').model
+}
+
+/** Normalize an OpenAI-compatible base URL to the chat completions endpoint. */
+export function resolveOpenAiCompatibleCompletionsUrl(
+  baseUrl: string,
+  fallback = 'https://api.deepseek.com',
+): string {
+  const raw = (baseUrl.trim() || fallback).replace(/\/+$/, '')
+  if (/\/chat\/completions$/i.test(raw)) return raw
+  if (/\/v1$/i.test(raw)) return `${raw}/chat/completions`
+  return `${raw}/v1/chat/completions`
 }

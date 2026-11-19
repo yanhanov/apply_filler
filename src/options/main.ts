@@ -108,6 +108,9 @@ const scalarFields: Array<keyof CandidateProfile> = [
   'coverLetterPrompt',
   'aiProvider',
   'geminiApiKey',
+  'deepseekApiKey',
+  'deepseekBaseUrl',
+  'deepseekModel',
   'openaiApiKey',
   'claudeApiKey',
   'grokApiKey',
@@ -685,6 +688,9 @@ resumeInput.addEventListener('change', async () => {
             ? parseExperience(stringEntries.workExperience)
             : current.experienceList,
       geminiApiKey: current.geminiApiKey || storedProfile.geminiApiKey,
+      deepseekApiKey: current.deepseekApiKey || storedProfile.deepseekApiKey,
+      deepseekBaseUrl: current.deepseekBaseUrl || storedProfile.deepseekBaseUrl,
+      deepseekModel: current.deepseekModel || storedProfile.deepseekModel,
       coverLetterTone: current.coverLetterTone,
       coverLetterPrompt: current.coverLetterPrompt || storedProfile.coverLetterPrompt,
     })

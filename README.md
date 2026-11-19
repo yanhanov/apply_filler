@@ -59,15 +59,21 @@ npm run publish:firefox
 1. `npm run build:chrome` (keeps `background.service_worker`)
 2. Open `chrome://extensions` → Developer mode → **Load unpacked** → `dist` folder
 
-## Free Gemini API key
+## AI API key
 
-1. Open [Google AI Studio — API keys](https://aistudio.google.com/apikey)
-2. Create an API key (free tier)
-3. Open the extension **Options** page → paste the key under **Gemini**
-4. Optionally **Import from resume** (PDF or DOCX) — parsed locally, no AI key needed
-5. Open a job / apply page → click the extension icon → **Fill application**
+1. Open the extension **Options** page → **AI** → pick a provider
+2. Paste the API key (stored only in this browser)
+3. Optionally **Import from resume** (PDF or DOCX) — parsed locally, no AI key needed
+4. Open a job / apply page → click the extension icon → **Fill application**
 
-Without a Gemini key, profile fields and CV still fill; cover letters fall back to Bio, and open questions are skipped.
+Without a key, profile fields and CV still fill; cover letters fall back to Bio, and open questions are skipped.
+
+**DeepSeek:** Options → AI → DeepSeek, then paste an API key.
+
+- Official API: [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) (often blocked in Belarus).
+- From Belarus without VPN: use any OpenAI-compatible gateway, paste that key, set **API base URL** (e.g. `https://api.aiai.by/v1`) and the gateway’s DeepSeek model slug if needed.
+
+Gemini: [Google AI Studio](https://aistudio.google.com/apikey).
 
 ## Notes
 

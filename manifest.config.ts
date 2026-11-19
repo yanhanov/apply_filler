@@ -4,15 +4,15 @@ export default defineManifest({
   manifest_version: 3,
   name: "Apply Filler",
   description:
-    "Fill job applications from your profile; AI drafts cover letters and answers (Gemini, OpenAI, Claude, Grok, OpenRouter).",
-  version: "0.1.8",
+    "Fill job applications from your profile; AI drafts cover letters and answers (Gemini, DeepSeek, OpenAI, Claude, Grok, OpenRouter).",
+  version: "0.1.9",
   // Required for Firefox (temporary + permanent installs)
   browser_specific_settings: {
     gecko: {
       id: "apply-filler@local.dev",
       // 140+ required for built-in data_collection_permissions consent UI
       strict_min_version: "140.0",
-      // Required by AMO (Nov 2025+). Gemini may send profile + vacancy/form text to Google.
+      // Required by AMO (Nov 2025+). Selected AI provider may receive profile + vacancy/form text.
       data_collection_permissions: {
         required: ["personallyIdentifyingInfo", "websiteContent"],
       },

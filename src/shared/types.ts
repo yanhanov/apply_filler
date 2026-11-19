@@ -1,6 +1,12 @@
 export type CoverLetterTone = 'short' | 'professional' | 'enthusiastic'
 
-export type AiProvider = 'gemini' | 'openai' | 'claude' | 'grok' | 'openrouter'
+export type AiProvider =
+  | 'gemini'
+  | 'deepseek'
+  | 'openai'
+  | 'claude'
+  | 'grok'
+  | 'openrouter'
 
 export type FieldIntent =
   | 'full_name'
@@ -110,6 +116,11 @@ export interface CandidateProfile {
   /** Active AI provider for Fill and selection answers. */
   aiProvider: AiProvider
   geminiApiKey: string
+  deepseekApiKey: string
+  /** Optional OpenAI-compatible base URL (Belarus gateways, proxies). Empty = official DeepSeek. */
+  deepseekBaseUrl: string
+  /** Optional model slug. Empty = deepseek-flash. */
+  deepseekModel: string
   openaiApiKey: string
   claudeApiKey: string
   grokApiKey: string
@@ -163,6 +174,9 @@ export const DEFAULT_PROFILE: CandidateProfile = {
   coverLetterPrompt: '',
   aiProvider: 'gemini',
   geminiApiKey: '',
+  deepseekApiKey: '',
+  deepseekBaseUrl: '',
+  deepseekModel: '',
   openaiApiKey: '',
   claudeApiKey: '',
   grokApiKey: '',

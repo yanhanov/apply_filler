@@ -53,13 +53,14 @@
           <h2>AI (optional)</h2>
           <p class="help">
             API key for cover letters and open questions. Profile fields still fill locally without AI.
-            Keys are stored only in this browser.
+            Keys are stored only in this browser. DeepSeek works with an official key or a Belarus OpenAI-compatible gateway (no VPN).
           </p>
           <div class="grid">
             <label class="span-2">
               Active provider
               <select id="aiProvider" name="aiProvider">
                 <option value="gemini">Google Gemini</option>
+                <option value="deepseek">DeepSeek</option>
                 <option value="openai">ChatGPT (OpenAI)</option>
                 <option value="claude">Claude (Anthropic)</option>
                 <option value="grok">Grok (xAI)</option>
@@ -70,6 +71,24 @@
               Gemini API key
               <input id="geminiApiKey" name="geminiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" />
               <span class="field-hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a></span>
+            </label>
+            <label class="span-2 ai-key-field" data-provider="deepseek" hidden>
+              DeepSeek API key
+              <input id="deepseekApiKey" name="deepseekApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+              <span class="field-hint">
+                Official keys: <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">platform.deepseek.com</a>.
+                From Belarus, official API is often blocked — use a local OpenAI-compatible gateway instead (paste that key here).
+              </span>
+            </label>
+            <label class="span-2 ai-key-field" data-provider="deepseek" hidden>
+              API base URL (optional)
+              <input id="deepseekBaseUrl" name="deepseekBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.deepseek.com" />
+              <span class="field-hint">Leave empty for official DeepSeek. For Belarus without VPN, paste your gateway URL, e.g. https://api.aiai.by/v1</span>
+            </label>
+            <label class="span-2 ai-key-field" data-provider="deepseek" hidden>
+              Model (optional)
+              <input id="deepseekModel" name="deepseekModel" type="text" autocomplete="off" spellcheck="false" placeholder="deepseek-flash" />
+              <span class="field-hint">Empty = deepseek-flash. Gateways may need their slug, e.g. deepseek-v3-2</span>
             </label>
             <label class="span-2 ai-key-field" data-provider="openai" hidden>
               OpenAI API key

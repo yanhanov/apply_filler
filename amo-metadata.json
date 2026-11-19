@@ -3,7 +3,7 @@
     "en-US": "Apply Filler"
   },
   "summary": {
-    "en-US": "Fill job forms from your profile, attach CV, and draft cover letters with your AI provider (Gemini, OpenAI, Claude, Grok, OpenRouter)."
+    "en-US": "Fill job forms from your profile, attach CV, and draft cover letters with your AI provider (Gemini, DeepSeek, OpenAI, Claude, Grok, OpenRouter)."
   },
   "description": {
     "en-US": "Apply Filler helps you complete job applications faster.\n\n• Matches common form fields from your local profile (name, email, salary prefs, and more)\n• Drafts cover letters and open questions with your chosen AI provider and API key\n• Select text on a page → “Answer with AI” for quick replies you can copy or paste into fields\n• Imports PDF/DOCX resumes locally; AI uses extracted resume text plus your custom prompt\n• Supports hh.ru and other ATS-style apply forms\n• Can auto-attach a resume you imported in Options\n• Never submits forms for you — always review before sending\n\nYour profile and API keys stay in browser storage. Vacancy text, resume excerpts, and question labels are sent to your selected AI provider only when you trigger Fill or Answer with AI."
@@ -14,6 +14,6 @@
   },
   "version": {
     "license": "MIT",
-    "approval_notes": "Uses pdfjs-dist and mammoth only on the Options page to parse resumes locally. Function constructor / dynamic import warnings come from those third-party parsers, not from the content script fill path.\n\nv0.1.8: view imported resume in Options (PDF/DOCX preview), popup preserves Fill loading state across tab switches, race-condition fixes for AI requests, Answer with AI display improvements.\n\nListed channel submission. Same add-on ID (apply-filler@local.dev)."
+    "approval_notes": "Uses pdfjs-dist and mammoth only on the Options page to parse resumes locally. Function constructor / dynamic import warnings come from those third-party parsers, not from the content script fill path.\n\nv0.1.9: DeepSeek as an optional AI provider (user API key; optional OpenAI-compatible base URL for regional gateways). Vacancy/resume text is sent only to the provider the user selected, and only when they trigger Fill or Answer with AI.\n\nListed channel submission. Same add-on ID (apply-filler@local.dev)."
   }
 }
