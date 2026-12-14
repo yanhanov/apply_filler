@@ -291,10 +291,6 @@ export async function fillFields(
   for (const answer of withCover) {
     const el = findByFieldId(answer.id)
     if (!el) {
-      console.info('[apply-filler] skip missing field', {
-        id: answer.id,
-        value: answer.value.slice(0, 80),
-      })
       skipped += 1
       continue
     }
@@ -325,19 +321,10 @@ export async function fillFields(
           value = value.replace(/[^\d.]/g, '')
         }
         if (!value) {
-          console.info('[apply-filler] skip empty', { id: answer.id, name: el.getAttribute('name') })
           skipped += 1
           continue
         }
-        const viaHh = fillHhControl(el, value)
-        console.info('[apply-filler] write', {
-          id: answer.id,
-          name: el.getAttribute('name'),
-          qa: el.getAttribute('data-qa'),
-          via: viaHh ? 'hh-form' : 'native',
-          value: value.slice(0, 120),
-        })
-        if (viaHh) {
+        if (fillHhControl(el, value)) {
           filled += 1
           continue
         }

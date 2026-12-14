@@ -250,28 +250,17 @@ function pushField(
     autocomplete,
   }
 
-  const detected = detectIntent(base)
-  const intent = refineIntent(el, base, detected)
+  const intent = refineIntent(el, base, detectIntent(base))
   const taskSalary =
     isHhRuHost() &&
     intent === 'salary' &&
     el instanceof HTMLTextAreaElement &&
     Boolean(el.closest('[data-qa="task-body"]'))
-  const needsLlm = taskSalary || intentNeedsLlm(intent)
-  console.info('[apply-filler] field', {
-    detected,
-    intent,
-    needsLlm,
-    id,
-    name,
-    autocomplete,
-    label: label.replace(/\s+/g, ' ').trim().slice(0, 160),
-  })
   fields.push({
     ...base,
     options: extras.options ?? optionTexts(el),
     intent,
-    needsLlm,
+    needsLlm: taskSalary || intentNeedsLlm(intent),
     currentValue: extras.currentValue ?? '',
     control: extras.control ?? 'native',
   })

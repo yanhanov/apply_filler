@@ -234,8 +234,6 @@ export interface FillResponse {
     filesFilled?: number
     usedLlm?: boolean
     unmatched: Array<{ id: string; intent: string; label: string }>
-    /** Per-field decision: intent, value source, label, written text. */
-    trace?: string[]
   }
 }
 

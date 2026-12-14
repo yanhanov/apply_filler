@@ -70,47 +70,6 @@ function fieldLabel(f: {
   return f.label || f.placeholder || f.ariaLabel || f.name || f.id
 }
 
-function clip(text: string, max = 72): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  if (flat.length <= max) return flat
-  return `${flat.slice(0, max)}…`
-}
-
-/** Why each scanned field got the text it got. `profile-name` means the profile full name was copied in. */
-function fillTrace(params: {
-  fields: ScannedField[]
-  local: FieldAnswer[]
-  llm: FieldAnswer[]
-  answers: FieldAnswer[]
-  coverLetter: string
-  profileName: string
-  vacancyTitle: string
-}): string[] {
-  const { fields, local, llm, answers, coverLetter, profileName, vacancyTitle } = params
-  const lines = [`vacancy: ${clip(vacancyTitle, 90) || '(empty)'}`]
-
-  for (const field of fields) {
-    const localAnswer = local.find((item) => item.id === field.id)
-    const llmAnswer = llm.find((item) => item.id === field.id)
-    const finalAnswer = answers.find((item) => item.id === field.id)
-    const written = finalAnswer?.value.trim() ?? ''
-    let source = 'empty'
-    if (written) {
-      if (profileName && written === profileName.trim()) source = `profile-name via ${field.intent}`
-      else if (field.intent === 'cover_letter' && written === coverLetter.trim()) source = 'cover-letter'
-      else if (localAnswer && written === localAnswer.value.trim()) source = `profile:${field.intent}`
-      else if (llmAnswer && written === llmAnswer.value.trim()) source = 'llm'
-      else source = 'other'
-    }
-    lines.push(
-      `${field.needsLlm ? 'llm' : 'local'} ${field.intent} | ${source} | ${clip(fieldLabel(field))} => ${clip(written, 60) || '—'}`,
-    )
-  }
-
-  console.info('[apply-filler] fill trace\n' + lines.join('\n'))
-  return lines
-}
-
 function mergeAnswers(params: {
   local: FieldAnswer[]
   llm: FieldAnswer[]
@@ -262,16 +221,6 @@ async function runFill(): Promise<FillResponse> {
     coverLetter,
   })
 
-  const trace = fillTrace({
-    fields,
-    local: localAnswers,
-    llm: llmAnswers,
-    answers,
-    coverLetter,
-    profileName: profile.fullName,
-    vacancyTitle: vacancy.title,
-  })
-
   const leftover = unmatchedAfter(fields, answers)
 
   if (
@@ -295,7 +244,6 @@ async function runFill(): Promise<FillResponse> {
         filled: 0,
         skipped: 0,
         usedLlm,
-        trace,
         unmatched: leftover.slice(0, 20).map((f) => ({
           id: f.id,
           intent: f.intent,
@@ -332,7 +280,6 @@ async function runFill(): Promise<FillResponse> {
         skipped: 0,
         filesFilled: 0,
         usedLlm,
-        trace,
         unmatched: leftover.slice(0, 20).map((f) => ({
           id: f.id,
           intent: f.intent,
@@ -359,7 +306,6 @@ async function runFill(): Promise<FillResponse> {
       skipped: fill.result?.skipped ?? 0,
       filesFilled,
       usedLlm,
-      trace,
       unmatched: leftover.slice(0, 20).map((f) => ({
         id: f.id,
         intent: f.intent,
