@@ -19,7 +19,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'SCAN_PAGE') {
     ;(async () => {
       await prepareFormForScan()
-      const vacancy = parseVacancy()
+      const vacancy = await parseVacancy()
       const { fields, fileUploadCount, fileFields } = scanFormFields()
       const result: ScanPageResult = { vacancy, fields, fileUploadCount, fileFields }
       sendResponse({ ok: true, result })

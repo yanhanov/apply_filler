@@ -239,7 +239,11 @@ function haystack(
     'id' | 'name' | 'placeholder' | 'label' | 'ariaLabel' | 'autocomplete' | 'type'
   >,
 ): string {
-  return [field.id, field.name, field.placeholder, field.label, field.ariaLabel, field.autocomplete, field.type]
+  // Synthetic ids look like "name:task_123_text:0". The "name:" prefix is not a label
+  // and must not match the full-name rule. The real name attribute is included separately.
+  const syntheticId = /^(?:btn:|file:)?(?:name|idx):/.test(field.id)
+  const id = syntheticId ? '' : field.id.replace(/^(?:btn:|file:)?id:/, '')
+  return [id, field.name, field.placeholder, field.label, field.ariaLabel, field.autocomplete, field.type]
     .filter(Boolean)
     .join(' ')
 }
@@ -352,21 +356,36 @@ function salaryValueForField(
     return currency
   }
 
+  const freeText = field?.tagName === 'textarea' || field?.type === 'textarea'
   const numericOnly =
-    field?.type === 'number' ||
-    field?.type === 'range' ||
-    /amount|numeric|number|сколько|сумм/i.test(hint)
+    !freeText &&
+    (field?.type === 'number' ||
+      field?.type === 'range' ||
+      /amount|numeric|number|сколько|сумм/i.test(hint))
 
   const digits = (amount || formatted).replace(/[^\d.]/g, '')
   if (numericOnly) return digits || null
 
   // Plain text "Salary expectation" fields: prefer compact ATS-friendly value
-  if (/salary|expect|compensation|ctc|pay/i.test(hint)) {
-    if (/negotiable|market|open to discuss/i.test(amount || formatted)) {
+  if (/salary|expect|compensation|ctc|pay|зарплат|оклад/i.test(hint)) {
+    if (/negotiable|market|open to discuss|по договор/i.test(amount || formatted)) {
       return amount || formatted
     }
     if (digits) {
-      // e.g. "3000 USD/month" — works in most text salary fields
+      if (/[а-яё]/i.test(hint)) {
+        const periodRu =
+          period === 'year'
+            ? 'в год'
+            : period === 'hour'
+              ? 'в час'
+              : period === 'day'
+                ? 'в день'
+                : period === 'week'
+                  ? 'в неделю'
+                  : 'в месяц'
+        const net = /на руки|\bnet\b/i.test(hint) ? ' на руки' : ''
+        return `${digits} ${currency} ${periodRu}${net}`
+      }
       return `${digits} ${currency}/${period}`
     }
   }

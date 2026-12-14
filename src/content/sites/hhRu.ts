@@ -22,17 +22,122 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+export function hhVacancyId(href = location.href): string {
+  return href.match(/[?&]vacancyId=(\d+)/i)?.[1] || href.match(/\/vacancy\/(\d+)/i)?.[1] || ''
+}
+
+/** Employer question text inside a vacancy-response task block. */
+export function hhTaskQuestion(el: HTMLElement): string {
+  const body = el.closest('[data-qa="task-body"]')
+  if (!body) return ''
+  const question = body.querySelector('[data-qa="task-question"]')
+  return (question?.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
+type ReactFiber = {
+  return: ReactFiber | null
+  memoizedProps?: Record<string, unknown> | null
+}
+
+type FinalFormApi = {
+  change: (name: string, value: unknown) => void
+  getRegisteredFields: () => string[]
+}
+
+function reactFiber(el: HTMLElement): ReactFiber | null {
+  const record = el as unknown as Record<string, unknown>
+  const key = Object.keys(record).find((item) => item.startsWith('__reactFiber$'))
+  if (!key) return null
+  const fiber = record[key]
+  if (!fiber || typeof fiber !== 'object') return null
+  return fiber as ReactFiber
+}
+
+function walkFiber(el: HTMLElement, limit = 48): ReactFiber[] {
+  const chain: ReactFiber[] = []
+  let fiber = reactFiber(el)
+  for (let i = 0; i < limit && fiber; i += 1) {
+    chain.push(fiber)
+    fiber = fiber.return
+  }
+  return chain
+}
+
+function findFinalFormApi(el: HTMLElement): FinalFormApi | null {
+  for (const fiber of walkFiber(el)) {
+    const value = fiber.memoizedProps?.value
+    if (!value || typeof value !== 'object') continue
+    const api = value as Partial<FinalFormApi>
+    if (typeof api.change === 'function' && typeof api.getRegisteredFields === 'function') {
+      return api as FinalFormApi
+    }
+  }
+  return null
+}
+
+function findSetLetterValue(el: HTMLElement): ((value: string) => void) | null {
+  for (const fiber of walkFiber(el, 60)) {
+    const fn = fiber.memoizedProps?.setLetterValue
+    if (typeof fn === 'function') return fn as (value: string) => void
+  }
+  return null
+}
+
+/**
+ * hh.ru response fields are react-final-form controlled inputs.
+ * A native value setter updates the DOM and is wiped on the next render.
+ */
+export function fillHhControl(el: HTMLElement, value: string): boolean {
+  if (!isHhRuHost() || !value) return false
+
+  const qa = el.getAttribute('data-qa') ?? ''
+  const isLetter =
+    el instanceof HTMLTextAreaElement &&
+    /letter-input/i.test(qa) &&
+    !/toggle|generate|delete|remove/i.test(qa)
+
+  if (isLetter) {
+    const setLetter = findSetLetterValue(el)
+    if (setLetter) {
+      setLetter(value)
+      return true
+    }
+  }
+
+  const name = el.getAttribute('name')
+  if (!name) return false
+  if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+    return false
+  }
+
+  const api = findFinalFormApi(el)
+  if (!api) return false
+  api.change(name, value)
+  return true
+}
+
+/** Push a radio/checkbox choice into the same final-form store. */
+export function commitHhFieldValue(el: HTMLElement, value: unknown): boolean {
+  if (!isHhRuHost()) return false
+  const name = el.getAttribute('name')
+  if (!name) return false
+  const api = findFinalFormApi(el)
+  if (!api) return false
+  api.change(name, value)
+  return true
+}
+
 /** Expand collapsed “сопроводительное письмо” before scan/fill. */
 export async function prepareHhRuForm(): Promise<void> {
   if (!isHhRuHost()) return
+  if (findHhRuCoverLetterTextarea()) return
 
   const toggles = Array.from(
     document.querySelectorAll<HTMLElement>(
       [
         '[data-qa="vacancy-response-letter-toggle"]',
         '[data-qa*="letter-toggle" i]',
-        '[data-qa*="response-letter" i]',
-        'button[data-qa*="letter" i]',
+        '[role="button"][data-qa*="letter" i]',
       ].join(', '),
     ),
   )
@@ -41,6 +146,7 @@ export async function prepareHhRuForm(): Promise<void> {
     if (!visibleEnough(btn)) continue
     const text = (btn.textContent ?? '').replace(/\s+/g, ' ').trim()
     const qa = btn.getAttribute('data-qa') ?? ''
+    if (/сгенер|generate/i.test(text) || /generate/i.test(qa)) continue
     const looksToggle =
       /letter-toggle/i.test(qa) ||
       /сопровод/i.test(text) ||
@@ -49,7 +155,10 @@ export async function prepareHhRuForm(): Promise<void> {
     // Already expanded → button often says “Удалить” / hide
     if (/удал|скрыть|убрать/i.test(text) && !/добав|прикреп|написать/i.test(text)) continue
     btn.click()
-    await sleep(350)
+    for (let i = 0; i < 8; i += 1) {
+      await sleep(80)
+      if (findHhRuCoverLetterTextarea()) return
+    }
     break
   }
 
@@ -74,6 +183,7 @@ export async function prepareHhRuForm(): Promise<void> {
 
 export function hhFieldHint(el: HTMLElement): string {
   const chunks = [
+    hhTaskQuestion(el),
     el.getAttribute('data-qa') ?? '',
     el.getAttribute('name') ?? '',
     el.getAttribute('placeholder') ?? '',
@@ -86,8 +196,9 @@ export function hhFieldHint(el: HTMLElement): string {
     chunks.push(labeled.getAttribute('data-qa') ?? '')
   }
 
-  // Magritte often puts the question title in a sibling / parent block
-  const block = el.closest(
+  // Magritte often puts the question title in a sibling / parent block.
+  // Start at the parent: the control itself can match [class*="magritte"].
+  const block = el.parentElement?.closest(
     '[data-qa*="response" i], [data-qa*="question" i], [data-qa*="task" i], [class*="magritte"], form, fieldset, li, section, div',
   )
   if (block) {

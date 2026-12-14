@@ -248,7 +248,7 @@ button#fill-btn:hover:not(:disabled) .btn-arrow {
 .debug {
   margin: 8px 0 0;
   padding: 8px 9px;
-  max-height: 132px;
+  max-height: 240px;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;

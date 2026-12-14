@@ -39,6 +39,10 @@ function showDebug(result: FillResponse | undefined | null) {
     lines.push(`cv files: ${d.filesFilled}`)
   }
   if (d.usedLlm) lines.push('AI used')
+  if (d.trace?.length) {
+    lines.push('trace:')
+    for (const line of d.trace) lines.push(`  ${line}`)
+  }
   if (d.unmatched.length) {
     lines.push('unmatched:')
     for (const u of d.unmatched) {

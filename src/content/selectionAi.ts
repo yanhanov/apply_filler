@@ -449,7 +449,7 @@ async function runAiAnswer(): Promise<void> {
 
   answerRun = (async () => {
     try {
-      const vacancy: VacancyInfo = parseVacancy()
+      const vacancy: VacancyInfo = await parseVacancy()
       const res = await runtimeSendMessage<AiAnswerResponse>({
         type: 'RUN_AI_ANSWER',
         question: questionForRun,

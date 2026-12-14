@@ -3,6 +3,8 @@ import { expandPreferenceAliases } from '../shared/preferenceValues'
 import { base64ToUint8Array } from '../shared/cvStorage'
 import type { ScannedFileField } from '../shared/cvTypes'
 import {
+  commitHhFieldValue,
+  fillHhControl,
   findHhRuContentEditableLetter,
   findHhRuCoverLetterTextarea,
   isHhRuHost,
@@ -113,9 +115,11 @@ function fillCheckboxOrRadio(el: HTMLInputElement, value: string): boolean {
   const truthy = /^(yes|y|true|1|on|да)$/i.test(value.trim())
   const falsy = /^(no|n|false|0|off|нет)$/i.test(value.trim())
 
-  if (el.type === 'checkbox') {
-    el.checked = truthy || (!falsy && value.trim().length > 0 && value !== 'false')
+    if (el.type === 'checkbox') {
+    const checked = truthy || (!falsy && value.trim().length > 0 && value !== 'false')
+    el.checked = checked
     dispatchInputEvents(el)
+    commitHhFieldValue(el, checked)
     return true
   }
 
@@ -155,6 +159,7 @@ function fillCheckboxOrRadio(el: HTMLInputElement, value: string): boolean {
     if (!best) return false
     best.checked = true
     dispatchInputEvents(best)
+    commitHhFieldValue(best, best.value)
     return true
   }
 
@@ -286,6 +291,10 @@ export async function fillFields(
   for (const answer of withCover) {
     const el = findByFieldId(answer.id)
     if (!el) {
+      console.info('[apply-filler] skip missing field', {
+        id: answer.id,
+        value: answer.value.slice(0, 80),
+      })
       skipped += 1
       continue
     }
@@ -316,7 +325,20 @@ export async function fillFields(
           value = value.replace(/[^\d.]/g, '')
         }
         if (!value) {
+          console.info('[apply-filler] skip empty', { id: answer.id, name: el.getAttribute('name') })
           skipped += 1
+          continue
+        }
+        const viaHh = fillHhControl(el, value)
+        console.info('[apply-filler] write', {
+          id: answer.id,
+          name: el.getAttribute('name'),
+          qa: el.getAttribute('data-qa'),
+          via: viaHh ? 'hh-form' : 'native',
+          value: value.slice(0, 120),
+        })
+        if (viaHh) {
+          filled += 1
           continue
         }
         setNativeValue(el, value)

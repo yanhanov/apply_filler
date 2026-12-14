@@ -3,6 +3,7 @@ import type { FileUploadKind, ScannedFileField } from '../shared/cvTypes'
 import type { FieldIntent, ScannedField } from '../shared/types'
 import {
   hhFieldHint,
+  hhTaskQuestion,
   isHhRuHost,
   looksLikeHhCoverLetter,
   prepareHhRuForm,
@@ -29,53 +30,95 @@ function isVisible(el: HTMLElement): boolean {
   return rect.width > 0 || rect.height > 0 || el.offsetParent !== null
 }
 
+/** Magritte floating labels like “Писать тут” are placeholders, not the question. */
+function isGenericFieldLabel(text: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim()
+  if (!t) return true
+  return /^(писать тут|write here|your answer|type here|enter (?:your )?answer|введите(?: текст)?|ответ|напишите здесь)$/i.test(
+    t,
+  )
+}
+
 function labelFor(el: HTMLElement): string {
+  let base = ''
   const id = el.id
   if (id) {
     const byFor = document.querySelector(`label[for="${CSS.escape(id)}"]`)
-    if (byFor?.textContent) return byFor.textContent.trim()
+    if (byFor?.textContent) base = byFor.textContent.trim()
   }
-  const parentLabel = el.closest('label')
-  if (parentLabel?.textContent) {
-    const clone = parentLabel.cloneNode(true) as HTMLElement
-    clone.querySelectorAll('input, textarea, select, button').forEach((n) => n.remove())
-    return clone.textContent?.trim() ?? ''
+  if (!base) {
+    const parentLabel = el.closest('label')
+    if (parentLabel?.textContent) {
+      const clone = parentLabel.cloneNode(true) as HTMLElement
+      clone.querySelectorAll('input, textarea, select, button').forEach((n) => n.remove())
+      base = clone.textContent?.trim() ?? ''
+    }
   }
-  const labelledBy = el.getAttribute('aria-labelledby')
-  if (labelledBy) {
-    return labelledBy
-      .split(/\s+/)
-      .map((lid) => document.getElementById(lid)?.textContent?.trim() ?? '')
-      .filter(Boolean)
-      .join(' ')
+  if (!base) {
+    const labelledBy = el.getAttribute('aria-labelledby')
+    if (labelledBy) {
+      base = labelledBy
+        .split(/\s+/)
+        .map((lid) => document.getElementById(lid)?.textContent?.trim() ?? '')
+        .filter(Boolean)
+        .join(' ')
+    }
   }
 
-  // Magritte / hh.ru: question title near the control
   if (isHhRuHost()) {
-    const hhHint = hhFieldHint(el)
-    const block = el.closest(
-      '[data-qa*="question" i], [data-qa*="task" i], [data-qa*="response" i], fieldset, li, section',
-    )
-    if (block) {
-      const clone = block.cloneNode(true) as HTMLElement
-      clone.querySelectorAll('input, textarea, select, button, svg, script, style').forEach((n) =>
-        n.remove(),
-      )
-      const text = (clone.textContent ?? '').replace(/\s+/g, ' ').trim()
-      if (text && text.length >= 3 && text.length < 280) return text
+    const question = hhTaskQuestion(el)
+    const inTask = Boolean(el.closest('[data-qa="task-body"]'))
+    const generic = isGenericFieldLabel(base)
+    const taskText =
+      el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLInputElement &&
+        (el.type === 'text' || el.type === 'number' || el.type === ''))
+
+    if (question && inTask && taskText) return question
+
+    if (
+      question &&
+      inTask &&
+      el instanceof HTMLInputElement &&
+      (el.type === 'radio' || el.type === 'checkbox')
+    ) {
+      const option = generic ? '' : base
+      return option ? `${question} — ${option}` : question
     }
-    if (hhHint && /сопровод|письм|вопрос/i.test(hhHint)) {
-      const short = hhHint.replace(/\s+/g, ' ').trim().slice(0, 200)
-      if (short) return short
+
+    if ((!base || generic) && question) return question
+
+    if (!base || generic) {
+      const block = el.closest(
+        '[data-qa*="question" i], [data-qa*="task" i], [data-qa*="response" i], fieldset, li, section',
+      )
+      if (block && block !== el) {
+        const clone = block.cloneNode(true) as HTMLElement
+        clone
+          .querySelectorAll('input, textarea, select, button, svg, script, style')
+          .forEach((n) => n.remove())
+        const text = (clone.textContent ?? '').replace(/\s+/g, ' ').trim()
+        if (text && text.length >= 3 && text.length < 280 && !isGenericFieldLabel(text)) {
+          return text
+        }
+      }
+      const hhHint = hhFieldHint(el)
+      if (hhHint && /сопровод|письм|вопрос|расскаж|опишите/i.test(hhHint)) {
+        const short = hhHint.replace(/\s+/g, ' ').trim().slice(0, 240)
+        if (short && !isGenericFieldLabel(short)) return short
+      }
     }
   }
+
+  if (base && !isGenericFieldLabel(base)) return base
 
   const group = el.closest('div, fieldset, section, li')
   const nearby = group?.querySelector('label')
   if (nearby?.textContent) {
     const clone = nearby.cloneNode(true) as HTMLElement
     clone.querySelectorAll('input, textarea, select, button').forEach((n) => n.remove())
-    return clone.textContent?.trim() ?? ''
+    const text = clone.textContent?.trim() ?? ''
+    if (text && !isGenericFieldLabel(text)) return text
   }
   return ''
 }
@@ -163,6 +206,14 @@ function refineIntent(
   const hint = [base.label, base.placeholder, base.name, base.ariaLabel, hhFieldHint(el)].join(' ')
   if (looksLikeHhCoverLetter(hint, el)) return 'cover_letter'
 
+  const taskName = el.getAttribute('name') ?? ''
+  const inTask = Boolean(el.closest('[data-qa="task-body"]'))
+  if (inTask && (el instanceof HTMLTextAreaElement || /^task_\d+/.test(taskName))) {
+    if (detected === 'salary' || /зарплат|оклад/i.test(base.label)) return 'salary'
+    if (detected === 'cover_letter') return 'cover_letter'
+    return 'custom_question'
+  }
+
   // Employer screening questions on vacancy_response
   if (
     (el instanceof HTMLTextAreaElement || base.type === 'text') &&
@@ -199,12 +250,28 @@ function pushField(
     autocomplete,
   }
 
-  const intent = refineIntent(el, base, detectIntent(base))
+  const detected = detectIntent(base)
+  const intent = refineIntent(el, base, detected)
+  const taskSalary =
+    isHhRuHost() &&
+    intent === 'salary' &&
+    el instanceof HTMLTextAreaElement &&
+    Boolean(el.closest('[data-qa="task-body"]'))
+  const needsLlm = taskSalary || intentNeedsLlm(intent)
+  console.info('[apply-filler] field', {
+    detected,
+    intent,
+    needsLlm,
+    id,
+    name,
+    autocomplete,
+    label: label.replace(/\s+/g, ' ').trim().slice(0, 160),
+  })
   fields.push({
     ...base,
     options: extras.options ?? optionTexts(el),
     intent,
-    needsLlm: intentNeedsLlm(intent),
+    needsLlm,
     currentValue: extras.currentValue ?? '',
     control: extras.control ?? 'native',
   })

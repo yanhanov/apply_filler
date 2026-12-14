@@ -1,5 +1,5 @@
 import type { VacancyInfo } from '../shared/types'
-import { isHhRuHost, isHhVacancyResponsePage } from './sites/hhRu'
+import { hhVacancyId, isHhRuHost, isHhVacancyResponsePage } from './sites/hhRu'
 
 const MAX_CHARS = 10000
 
@@ -119,13 +119,21 @@ function guessCompany(): string {
   return host.split('.')[0] || ''
 }
 
+function hhCredentialsTitle(): string {
+  const creds = cleanText(
+    document.querySelector('[data-qa="vacancy-credentials"]')?.textContent ?? '',
+  )
+  if (!creds || creds.length > 200 || /отклик на/i.test(creds)) return ''
+  return creds
+}
+
 function hhResponsePageTitle(): string {
   if (!isHhVacancyResponsePage()) return ''
   const fromHeading =
     document.querySelector('h1')?.textContent?.trim() ||
     document.querySelector('[data-qa*="vacancy-title" i]')?.textContent?.trim() ||
     ''
-  if (fromHeading && !/регистрац|вход|логин/i.test(fromHeading)) return fromHeading
+  if (fromHeading && !/регистрац|вход|логин|отклик на/i.test(fromHeading)) return fromHeading
 
   // Title often: "Отклик на вакансию «X»" or document.title
   const raw = document.title
@@ -136,14 +144,64 @@ function hhResponsePageTitle(): string {
   return m?.[1]?.trim() || ''
 }
 
-export function parseVacancy(): VacancyInfo {
+async function fetchHhVacancy(
+  id: string,
+): Promise<{ title: string; company: string; description: string } | null> {
+  const res = await fetch(`/vacancy/${id}`, { credentials: 'include' })
+  if (!res.ok) return null
+  const html = await res.text()
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const title = cleanText(
+    doc.querySelector('[data-qa="vacancy-title"]')?.textContent ||
+      doc.querySelector('h1')?.textContent ||
+      '',
+  )
+  const company = cleanText(
+    doc.querySelector('[data-qa="vacancy-company-name"]')?.textContent ||
+      doc.querySelector('[data-qa*="company-name" i]')?.textContent ||
+      '',
+  )
+  const descriptionRoot = doc.querySelector('[data-qa="vacancy-description"]')
+  const extras = [
+    doc.querySelector('[data-qa="vacancy-salary"]')?.textContent,
+    doc.querySelector('[data-qa="vacancy-experience"]')?.textContent,
+    doc.querySelector('[data-qa="vacancy-view-employment-mode"]')?.textContent,
+    doc.querySelector('[data-qa="vacancy-view-work-schedule"]')?.textContent,
+  ]
+    .map((item) => cleanText(item ?? ''))
+    .filter(Boolean)
+  const skills = Array.from(
+    doc.querySelectorAll(
+      '[data-qa="skills-element"], [data-qa="bloko-tag__text"], [data-qa*="vacancy-skill" i]',
+    ),
+  )
+    .map((node) => cleanText(node.textContent ?? ''))
+    .filter((item) => item && item.length < 60)
+  const description = cleanText(
+    [
+      extras.join('. '),
+      descriptionRoot?.textContent ?? '',
+      skills.length ? `Навыки: ${skills.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+  ).slice(0, MAX_CHARS)
+
+  if (!title && description.length < 80) return null
+  if (/регистрац|войти|captcha/i.test(title) && description.length < 200) return null
+  return { title, company, description }
+}
+
+function parseVacancySync(): VacancyInfo {
   const ld = parseJsonLdJobPosting()
+  const onResponse = isHhVacancyResponsePage()
 
   const title =
+    (onResponse ? hhCredentialsTitle() : '') ||
     ld.title ||
     document.querySelector('[data-qa="vacancy-title"]')?.textContent?.trim() ||
     document.querySelector('h1[data-qa="bloko-header-1"]')?.textContent?.trim() ||
-    document.querySelector('h1')?.textContent?.trim() ||
+    (onResponse ? '' : document.querySelector('h1')?.textContent?.trim()) ||
     hhResponsePageTitle() ||
     metaContent('og:title') ||
     document.title
@@ -159,5 +217,26 @@ export function parseVacancy(): VacancyInfo {
     company: cleanText(ld.company || guessCompany()).slice(0, 120),
     description,
     pageUrl: location.href,
+  }
+}
+
+export async function parseVacancy(): Promise<VacancyInfo> {
+  const base = parseVacancySync()
+  if (!isHhRuHost() || !isHhVacancyResponsePage()) return base
+
+  const id = hhVacancyId()
+  if (!id) return base
+
+  try {
+    const remote = await fetchHhVacancy(id)
+    if (!remote?.description) return base
+    return {
+      ...base,
+      title: remote.title || base.title,
+      company: remote.company || base.company,
+      description: remote.description,
+    }
+  } catch {
+    return base
   }
 }
