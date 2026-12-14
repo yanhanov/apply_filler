@@ -14,6 +14,6 @@
   },
   "version": {
     "license": "MIT",
-    "approval_notes": "Uses pdfjs-dist and mammoth only on the Options page to parse resumes locally. Function constructor / dynamic import warnings come from those third-party parsers, not from the content script fill path.\n\nv0.1.9: DeepSeek as an optional AI provider (user API key; optional OpenAI-compatible base URL for regional gateways). Vacancy/resume text is sent only to the provider the user selected, and only when they trigger Fill or Answer with AI.\n\nListed channel submission. Same add-on ID (apply-filler@local.dev)."
+    "approval_notes": "Uses pdfjs-dist and mammoth only on the Options page to parse resumes locally. Function constructor / dynamic import warnings come from those third-party parsers, not from the content script fill path.\n\nThe add-on fills job application forms from a profile stored only in the browser. It never submits forms. Vacancy text, resume excerpts, and question labels are sent to the AI provider the user selected, and only when they click Fill or Answer with AI.\n\nv0.1.11: Better support for hh.ru vacancy-response pages (employer questions and cover letter). Listed channel submission. Same add-on ID (apply-filler@local.dev)."
   }
 }
