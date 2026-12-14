@@ -5,7 +5,7 @@ export default defineManifest({
   name: "Apply Filler",
   description:
     "Fill job applications from your profile; AI drafts cover letters and answers (Gemini, DeepSeek, OpenAI, Claude, Grok, OpenRouter).",
-  version: "0.1.9",
+  version: "0.1.10",
   // Required for Firefox (temporary + permanent installs)
   browser_specific_settings: {
     gecko: {
